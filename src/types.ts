@@ -13,6 +13,8 @@ export interface City {
   id: string;
   name: string;
   country: string;
+  countryCode?: string;
+  region?: string;
   lat: number;
   lon: number;
   /** Approx. temperature used by the mock generator (°C) */
@@ -20,6 +22,8 @@ export interface City {
   /** 0..1 – how rainy the climate is (mock generator only) */
   wet?: number;
   image?: string;
+  /** This location is a clearly labeled local demo because it could not be geocoded. */
+  synthetic?: boolean;
 }
 
 export interface CurrentWeather {

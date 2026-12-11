@@ -48,6 +48,28 @@ export const DEFAULT_CITY = getCityById(DEFAULT_CITY_ID)!;
 
 export const estimateBase = (lat: number) => Math.round(30 - Math.abs(lat) * 0.45);
 
+export function createSyntheticCity(query: string): City {
+  const name = query.trim().slice(0, 80) || "Unknown location";
+  const normalized = name.toLowerCase();
+  let hash = 2166136261;
+  for (let i = 0; i < normalized.length; i++) {
+    hash = Math.imul(hash ^ normalized.charCodeAt(i), 16777619);
+  }
+  hash >>>= 0;
+  const lat = ((hash % 120000) / 1000) - 60;
+  const lon = (((Math.imul(hash, 31) >>> 0) % 340000) / 1000) - 170;
+
+  return {
+    id: `sim-${hash.toString(36)}`,
+    name,
+    country: "Simulated",
+    lat,
+    lon,
+    base: estimateBase(lat),
+    synthetic: true,
+  };
+}
+
 export function distanceKm(aLat: number, aLon: number, bLat: number, bLon: number) {
   const R = 6371;
   const dLat = ((bLat - aLat) * Math.PI) / 180;

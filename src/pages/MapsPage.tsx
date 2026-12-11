@@ -14,12 +14,12 @@ import { cn } from "../utils/cn";
 
 type LayerId = "temp" | "precip" | "wind" | "clouds" | "pressure";
 
-const LAYERS: { id: LayerId; label: string; owm: string; icon: typeof Cloud }[] = [
-  { id: "temp", label: "Temperature", owm: "temp_new", icon: Thermometer },
-  { id: "precip", label: "Precipitation", owm: "precipitation_new", icon: CloudRain },
-  { id: "wind", label: "Wind", owm: "wind_new", icon: Wind },
-  { id: "clouds", label: "Clouds", owm: "clouds_new", icon: Cloud },
-  { id: "pressure", label: "Pressure", owm: "pressure_new", icon: Gauge },
+const LAYERS: { id: LayerId; label: string; icon: typeof Cloud }[] = [
+  { id: "temp", label: "Temperature", icon: Thermometer },
+  { id: "precip", label: "Precipitation", icon: CloudRain },
+  { id: "wind", label: "Wind", icon: Wind },
+  { id: "clouds", label: "Clouds", icon: Cloud },
+  { id: "pressure", label: "Pressure", icon: Gauge },
 ];
 
 const ramp = (stops: [number, string][], v: number) => {
@@ -58,13 +58,12 @@ export default function MapsPage() {
   const map = useRef<L.Map | null>(null);
   const markers = useRef<L.LayerGroup | null>(null);
   const demo = useRef<L.LayerGroup | null>(null);
-  const tiles = useRef<L.TileLayer | null>(null);
   const { city, bundle, favorites, setCity, settings, setPage } = useApp();
   const [layer, setLayer] = useState<LayerId>("temp");
   const [opacity, setOpacity] = useState(0.7);
   usePageAnim(ref);
 
-  const hasKey = settings.apiKey.trim().length > 0;
+  const hasKey = settings.useLive && settings.apiKey.trim().length > 0;
   const cities = useMemo(() => {
     const all: City[] = [bundle.city, ...favorites, ...CITIES.slice(0, 14)];
     return all.filter((c, i, a) => a.findIndex((x) => x.id === c.id) === i);
@@ -98,23 +97,6 @@ export default function MapsPage() {
     map.current?.flyTo([city.lat, city.lon], Math.max(map.current.getZoom(), 5), { duration: 1.4 });
   }, [city.id, city.lat, city.lon]);
 
-  /* live weather tile layer (needs API key) */
-  useEffect(() => {
-    const m = map.current;
-    if (!m) return;
-    if (tiles.current) {
-      m.removeLayer(tiles.current);
-      tiles.current = null;
-    }
-    if (hasKey) {
-      const owm = LAYERS.find((l) => l.id === layer)!.owm;
-      tiles.current = L.tileLayer(`https://tile.openweathermap.org/map/${owm}/{z}/{x}/{y}.png?appid=${encodeURIComponent(settings.apiKey.trim())}`, { opacity, maxZoom: 12 }).addTo(m);
-    }
-  }, [hasKey, layer, settings.apiKey]);
-  useEffect(() => {
-    tiles.current?.setOpacity(opacity);
-  }, [opacity]);
-
   /* markers + demo overlay */
   useEffect(() => {
     if (!markers.current || !demo.current) return;
@@ -123,10 +105,8 @@ export default function MapsPage() {
     cities.forEach((c) => {
       const s = sums[c.id];
       if (!s) return;
-      if (!hasKey) {
-        L.circle([c.lat, c.lon], { radius: 380000, stroke: false, fillColor: layerColor(layer, s), fillOpacity: opacity * 0.38, interactive: false }).addTo(demo.current!);
-        L.circle([c.lat, c.lon], { radius: 170000, stroke: false, fillColor: layerColor(layer, s), fillOpacity: opacity * 0.4, interactive: false }).addTo(demo.current!);
-      }
+      L.circle([c.lat, c.lon], { radius: 380000, stroke: false, fillColor: layerColor(layer, s), fillOpacity: opacity * 0.38, interactive: false }).addTo(demo.current!);
+      L.circle([c.lat, c.lon], { radius: 170000, stroke: false, fillColor: layerColor(layer, s), fillOpacity: opacity * 0.4, interactive: false }).addTo(demo.current!);
       const value =
         layer === "temp" ? `${toTemp(s.temp, settings.tempUnit)}°` :
         layer === "precip" ? `${s.precip}%` :
@@ -208,8 +188,8 @@ export default function MapsPage() {
             {!hasKey && (
               <div className="mt-4 rounded-xl border border-accent/25 bg-accent/[0.06] p-3 text-[12px] leading-relaxed text-white/70">
                 <div className="mb-1 flex items-center gap-1.5 text-accent"><KeyRound size={12} /> Demo overlay</div>
-                Showing simulated colour zones. Add your OpenWeatherMap API key to enable real weather tile layers.
-                <button onClick={() => setPage("settings")} className="mt-2 block text-accent underline-offset-2 hover:underline">Open settings →</button>
+                The RapidAPI endpoint provides current conditions, not map tiles, so these colour zones are estimates.
+                {!hasKey && <button onClick={() => setPage("settings")} className="mt-2 block text-accent underline-offset-2 hover:underline">Connect RapidAPI →</button>}
               </div>
             )}
           </Panel>

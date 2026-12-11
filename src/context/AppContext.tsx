@@ -183,7 +183,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     toast("Finding your location…", "info");
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
-        const c = await resolveLocation(pos.coords.latitude, pos.coords.longitude, { useLive: merged.useLive, apiKey: merged.apiKey });
+        const c = await resolveLocation(pos.coords.latitude, pos.coords.longitude);
         setCity(c);
         pushRecent(c);
         toast(`Location set to ${c.name}`, "ok");
@@ -191,7 +191,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       () => toast("Couldn't access your location. Check browser permissions.", "error"),
       { timeout: 10000 }
     );
-  }, [merged.useLive, merged.apiKey, setCity, pushRecent, toast]);
+  }, [setCity, pushRecent, toast]);
 
   const isFavorite = useCallback((id: string) => favorites.some((f) => f.id === id), [favorites]);
   const toggleFavorite = useCallback(

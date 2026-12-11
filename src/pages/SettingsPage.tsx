@@ -120,7 +120,7 @@ export default function SettingsPage() {
         </Section>
 
         <Section title="Data & API" icon={Database}>
-          <Row label="Data source" hint={bundle.source === "live" ? "Showing live data from OpenWeatherMap." : "Showing generated demo data."}>
+          <Row label="Data source" hint={bundle.source === "live" ? "Current conditions use RapidAPI. Forecasts, air quality and map zones are simulated." : "Showing generated demo data."}>
             <Segmented
               value={s.useLive ? "live" : "demo"}
               onChange={(v) => {
@@ -132,7 +132,7 @@ export default function SettingsPage() {
           </Row>
           <div className="border-t border-white/[0.06] pt-3.5">
             <label className="mb-2 flex items-center gap-2 text-[13.5px] text-white/90">
-              <KeyRound size={14} className="text-accent" /> OpenWeatherMap API key
+              <KeyRound size={14} className="text-accent" /> RapidAPI key
             </label>
             <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/30 px-3 py-2 focus-within:border-accent/50">
               <input
@@ -142,7 +142,7 @@ export default function SettingsPage() {
                   setKey(e.target.value);
                   setResult(null);
                 }}
-                placeholder="Paste your API key…"
+                placeholder="Paste your RapidAPI key…"
                 spellCheck={false}
                 autoComplete="off"
                 className="flex-1 bg-transparent font-mono text-[13px] outline-none placeholder:text-white/30"
@@ -167,7 +167,7 @@ export default function SettingsPage() {
               </div>
             )}
             <p className="mt-3 text-[11px] leading-relaxed text-white/40">
-              Uses One Call 3.0 (forecast), Air Pollution, Geocoding and Weather Map tiles. The key is stored only in this browser's local storage. All API logic lives in <code className="text-white/60">src/api/</code>.
+              RapidAPI provides current conditions; longer forecasts and air-quality details are simulated. Requests run in this browser, so use a server-side proxy before deploying publicly. The key is stored in this browser's local storage. All API logic lives in <code className="text-white/60">src/api/</code>.
             </p>
           </div>
         </Section>

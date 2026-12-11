@@ -15,13 +15,13 @@ export default function HomePage() {
       <Hero />
       <DayCards />
       <div className="mt-5 grid gap-4 xl:grid-cols-[1.8fr_1fr_0.78fr]">
-        <div data-anim>
+        <div data-anim className="min-w-0">
           <TempChart />
         </div>
-        <div data-anim>
+        <div data-anim className="min-w-0">
           <WeatherDetails />
         </div>
-        <div data-anim className="md:col-span-2 xl:col-span-1">
+        <div data-anim className="min-w-0 md:col-span-2 xl:col-span-1">
           <QuoteCard />
         </div>
       </div>

@@ -4,11 +4,12 @@ import { AlertTriangle, Bell, Check, Clock, Crosshair, Heart, Info, Loader2, Map
 import { useApp } from "../context/AppContext";
 import { useClickOutside } from "../hooks/useAnim";
 import { searchCities } from "../api/weatherService";
-import { POPULAR } from "../data/cities";
+import { POPULAR, createSyntheticCity } from "../data/cities";
 import type { City } from "../types";
 import { cn } from "../utils/cn";
 import { fmtDate } from "../lib/format";
 import { Segmented } from "./ui";
+import BrandLogo from "./BrandLogo";
 
 function useDropAnim(open: boolean) {
   const ref = useRef<HTMLDivElement>(null);
@@ -19,31 +20,48 @@ function useDropAnim(open: boolean) {
 }
 
 function SearchBox() {
-  const { settings, setCity, favorites, recent, pushRecent, locateMe } = useApp();
+  const { setCity, favorites, recent, pushRecent, locateMe } = useApp();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [results, setResults] = useState<City[]>([]);
   const [busy, setBusy] = useState(false);
   const [active, setActive] = useState(0);
+  const [searchError, setSearchError] = useState("");
   const wrap = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const drop = useDropAnim(open);
   useClickOutside(wrap, () => setOpen(false), open);
 
   useEffect(() => {
-    if (!q.trim()) {
+    const query = q.trim();
+    if (!query) {
       setResults([]);
+      setSearchError("");
+      setBusy(false);
       return;
     }
-    setBusy(true);
+    const controller = new AbortController();
     const t = setTimeout(async () => {
-      const r = await searchCities(q, { useLive: settings.useLive, apiKey: settings.apiKey });
-      setResults(r);
-      setActive(0);
-      setBusy(false);
-    }, 250);
-    return () => clearTimeout(t);
-  }, [q, settings.useLive, settings.apiKey]);
+      setBusy(true);
+      setSearchError("");
+      try {
+        const r = await searchCities(query, controller.signal);
+        if (controller.signal.aborted) return;
+        setResults(r);
+        setActive(0);
+      } catch (error) {
+        if (controller.signal.aborted || (error instanceof Error && error.name === "AbortError")) return;
+        setResults([]);
+        setSearchError(error instanceof Error ? error.message : "Could not search for this location.");
+      } finally {
+        if (!controller.signal.aborted) setBusy(false);
+      }
+    }, 550);
+    return () => {
+      clearTimeout(t);
+      controller.abort();
+    };
+  }, [q]);
 
   // keyboard shortcut "/"
   useEffect(() => {
@@ -70,6 +88,7 @@ function SearchBox() {
     setCity(c);
     pushRecent(c);
     setQ("");
+    setSearchError("");
     setOpen(false);
     inputRef.current?.blur();
   };
@@ -113,7 +132,21 @@ function SearchBox() {
           <button onClick={() => { locateMe(); setOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13px] text-accent hover:bg-white/5">
             <Crosshair size={15} /> Use my current location
           </button>
-          {q.trim() && !busy && results.length === 0 && <div className="px-3 py-6 text-center text-[13px] text-white/50">No places found for “{q}”.</div>}
+          {searchError && (
+            <div className="rounded-xl px-3 py-3 text-[12px] text-rose-200">
+              <div>{searchError}</div>
+              <button
+                onClick={() => {
+                  setResults([createSyntheticCity(q)]);
+                  setSearchError("");
+                }}
+                className="mt-2 text-accent underline-offset-2 hover:underline"
+              >
+                Use simulated weather for “{q.trim()}”
+              </button>
+            </div>
+          )}
+          {q.trim() && !busy && !searchError && results.length === 0 && <div className="px-3 py-6 text-center text-[13px] text-white/50">No places found for “{q}”.</div>}
           {suggestions.map((sec) =>
             sec.items.length ? (
               <div key={sec.title} className="mt-1">
@@ -129,7 +162,9 @@ function SearchBox() {
                     >
                       <sec.icon size={14} className="text-white/40" />
                       <span className="text-white/90">{c.name}</span>
-                      <span className="ml-auto text-[11px] text-white/40">{c.country}</span>
+                      <span className={cn("ml-auto text-[11px]", c.synthetic ? "text-accent/80" : "text-white/40")}>
+                        {c.synthetic ? "Simulated · Demo" : [c.country, c.region].filter(Boolean).join(", ")}
+                      </span>
                     </button>
                   );
                 })}
@@ -137,7 +172,7 @@ function SearchBox() {
             ) : null
           )}
           <div className="px-3 pt-2 pb-1 text-[10px] text-white/30">
-            Press <kbd className="rounded border border-white/15 px-1">/</kbd> to search · <kbd className="rounded border border-white/15 px-1">↑↓</kbd> navigate · <kbd className="rounded border border-white/15 px-1">Enter</kbd> select
+            Geocoding by <a href="https://open-meteo.com/en/docs/geocoding-api" target="_blank" rel="noreferrer" className="hover:text-white/60">Open-Meteo / GeoNames</a> · Unknown places use demo weather · <kbd className="rounded border border-white/15 px-1">Enter</kbd> select
           </div>
         </div>
       )}
@@ -227,7 +262,7 @@ function ProfileMenu() {
         <div ref={drop} className="glass-solid absolute right-0 z-50 mt-2 w-64 rounded-2xl p-2">
           <div className="px-3 py-2.5">
             <div className="text-sm font-medium">Guest Explorer</div>
-            <div className="text-[11px] text-white/45">Updated {fmtDate(bundle.updatedAt, bundle.tz)} · {bundle.source === "live" ? "Live data" : "Demo data"}</div>
+            <div className="text-[11px] text-white/45">Updated {fmtDate(bundle.updatedAt, bundle.tz)} · {bundle.source === "live" ? "Live now · modeled outlook" : "Demo data"}</div>
           </div>
           <div className="flex items-center justify-between px-3 py-2">
             <span className="text-[12px] text-white/60">Temperature</span>
@@ -252,9 +287,12 @@ function ProfileMenu() {
 
 export default function Topbar() {
   return (
-    <div className="relative z-30 flex items-center justify-between gap-4">
-      <SearchBox />
-      <div className="flex items-center gap-2">
+    <div className="relative z-30 flex items-center gap-3 sm:gap-4">
+      <BrandLogo variant="header" />
+      <div className="min-w-0 flex-1">
+        <SearchBox />
+      </div>
+      <div className="flex shrink-0 items-center gap-1 sm:gap-2">
         <Notifications />
         <ProfileMenu />
       </div>
